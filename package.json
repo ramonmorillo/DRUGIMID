@@ -1,0 +1,11 @@
+{
+  "name": "drugimid",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación web estática para persistencia terapéutica en inmunomediadas.",
+  "scripts": {
+    "check:js": "node --check app.js",
+    "test": "node --check app.js && node tests/static-validation.mjs"
+  },
+  "devDependencies": {}
+}

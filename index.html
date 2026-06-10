@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DrugIMID · Persistencia terapéutica</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Herramienta estática · datos locales</p>
+      <h1>DrugIMID</h1>
+      <p>Registro seudonimizado de episodios terapéuticos, cambios de tratamiento y persistencia en enfermedades inmunomediadas.</p>
+    </div>
+    <div class="security-card">
+      <strong>Protección de datos</strong>
+      <span>El código local del paciente se transforma en el navegador y no se almacena ni exporta en claro.</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Módulos">
+    <button class="tab active" data-tab="registro">Registro</button>
+    <button class="tab" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="paciente">Paciente</button>
+    <button class="tab" data-tab="importar">Importar / Exportar</button>
+    <button class="tab" data-tab="informes">Informes</button>
+  </nav>
+
+  <main>
+    <section id="registro" class="panel active">
+      <div class="section-title">
+        <h2>Nuevo episodio o cambio de tratamiento</h2>
+        <p>Registre tratamientos previos, tratamientos nuevos o situaciones actuales. Los campos con * son obligatorios.</p>
+      </div>
+      <form id="episodeForm" class="card grid-form">
+        <label>Fecha del registro *<input type="date" name="recordDate" required></label>
+        <label>Código local del paciente *<input type="text" name="localPatientCode" autocomplete="off" required placeholder="Se seudonimiza localmente"></label>
+        <label>Enfermedad inmunomediada *<select name="disease" required></select></label>
+        <label>Tratamiento previo *<input type="text" name="previousTreatment" required></label>
+        <label>Fecha inicio tratamiento previo *<input type="date" name="previousStartDate" required></label>
+        <label>Tratamiento nuevo o situación actual *<input type="text" name="newTreatment" required></label>
+        <label>Fecha cambio/suspensión/fin *<input type="date" name="eventDate" required></label>
+        <label>Tipo de evento *<select name="eventType" required></select></label>
+        <label>Motivo del cambio/suspensión *<select name="reason" required></select></label>
+        <label class="full">Observaciones opcionales <textarea name="observations" rows="3" placeholder="No introduzca identificadores personales, número de historia, DNI, teléfono, iniciales ni datos clínicos innecesarios."></textarea></label>
+        <div class="full actions">
+          <button type="submit" class="primary">Guardar registro</button>
+          <button type="reset">Limpiar</button>
+        </div>
+      </form>
+      <div id="formMessage" class="message" role="status"></div>
+    </section>
+
+    <section id="dashboard" class="panel">
+      <div class="section-title"><h2>Dashboard</h2><p>Indicadores agregados calculados localmente.</p></div>
+      <div id="kpiGrid" class="kpi-grid"></div>
+      <div class="dashboard-grid">
+        <article class="card"><h3>Persistencia Kaplan-Meier global</h3><canvas id="kmCanvas" width="720" height="320"></canvas></article>
+        <article class="card"><h3>Persistencia acumulada</h3><div id="persistenceTable"></div></article>
+        <article class="card"><h3>Persistencia por tratamiento</h3><div id="treatmentPersistence"></div></article>
+        <article class="card"><h3>Persistencia por patología</h3><div id="diseasePersistence"></div></article>
+        <article class="card"><h3>Motivos de cambio/suspensión</h3><div id="reasonChart"></div></article>
+        <article class="card"><h3>Transiciones terapéuticas frecuentes</h3><div id="transitionChart"></div></article>
+        <article class="card full"><h3>Evolución temporal de cambios</h3><div id="timeTrend"></div></article>
+      </div>
+    </section>
+
+    <section id="paciente" class="panel">
+      <div class="section-title"><h2>Módulo de paciente</h2><p>Busque por patient_id seudonimizado. Puede copiarlo desde exportaciones o listados locales.</p></div>
+      <div class="card search-row">
+        <input id="patientSearch" placeholder="patient_id seudonimizado">
+        <button id="searchPatient" class="primary">Buscar</button>
+        <button id="exportPatientReport">Exportar informe individual</button>
+      </div>
+      <div id="patientResult"></div>
+    </section>
+
+    <section id="importar" class="panel">
+      <div class="section-title"><h2>Importación histórica y exportaciones</h2><p>Importe la plantilla específica o exporte datos ya seudonimizados.</p></div>
+      <div class="card import-grid">
+        <div>
+          <h3>Importar</h3>
+          <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.json">
+          <button id="importButton" class="primary">Importar archivo</button>
+          <button id="downloadTemplate">Descargar plantilla Excel</button>
+          <div id="importMessage" class="message"></div>
+        </div>
+        <div>
+          <h3>Exportar</h3>
+          <button id="exportJson">JSON</button>
+          <button id="exportCsv">CSV</button>
+          <button id="exportXlsx">Excel</button>
+          <button id="clearAll" class="danger">Borrar todos los datos locales</button>
+          <p class="note">Las exportaciones excluyen el código local del paciente y la clave <code>DrugIMID_pseudonymization_key</code>.</p>
+        </div>
+      </div>
+      <article class="card"><h3>Registros locales recientes</h3><div id="recordsTable"></div></article>
+    </section>
+
+    <section id="informes" class="panel">
+      <div class="section-title"><h2>Informes exportables</h2><p>Genere informes mensuales, trimestrales, anuales o personalizados.</p></div>
+      <div class="card report-controls">
+        <label>Tipo<select id="reportType"><option value="monthly">Mensual</option><option value="quarterly">Trimestral</option><option value="annual">Anual</option><option value="custom">Personalizado</option></select></label>
+        <label>Desde<input type="date" id="reportFrom"></label>
+        <label>Hasta<input type="date" id="reportTo"></label>
+        <button id="generateReport" class="primary">Generar informe</button>
+        <button id="exportReport">Exportar informe HTML</button>
+      </div>
+      <div id="reportOutput" class="report"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>DrugIMID funciona íntegramente en el navegador con IndexedDB/localStorage. Compatible con GitHub Pages y sin backend.</p>
+  </footer>
+</body>
+</html>
