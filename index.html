@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DrugIMID · Persistencia terapéutica</title>
+  <title>DrugPersist-IMID · Persistencia terapéutica</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="app.js"></script>
@@ -11,9 +11,9 @@
 <body>
   <header class="hero">
     <div>
-      <p class="eyebrow">Herramienta estática · datos locales</p>
-      <h1>DrugIMID</h1>
-      <p>Registro seudonimizado de episodios terapéuticos, cambios de tratamiento y persistencia en enfermedades inmunomediadas.</p>
+      <p class="eyebrow">Herramienta estática · datos locales · GitHub Pages</p>
+      <h1>DrugPersist-IMID</h1>
+      <p>Registro seudonimizado de cambios terapéuticos y análisis real de persistencia mediante episodios terapéuticos en enfermedades inmunomediadas.</p>
     </div>
     <div class="security-card">
       <strong>Protección de datos</strong>
@@ -21,8 +21,9 @@
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Módulos">
+  <nav class="tabs" aria-label="Módulos principales">
     <button class="tab active" data-tab="registro">Registro</button>
+    <button class="tab" data-tab="persistencia">Persistencia</button>
     <button class="tab" data-tab="dashboard">Dashboard</button>
     <button class="tab" data-tab="paciente">Paciente</button>
     <button class="tab" data-tab="importar">Importar / Exportar</button>
@@ -32,8 +33,8 @@
   <main>
     <section id="registro" class="panel active">
       <div class="section-title">
-        <h2>Nuevo episodio o cambio de tratamiento</h2>
-        <p>Registre tratamientos previos, tratamientos nuevos o situaciones actuales. Los campos con * son obligatorios.</p>
+        <h2>Nuevo registro de cambio terapéutico</h2>
+        <p>Compatibilidad con la arquitectura previa de cambiosTAR. Estos registros permanecen visibles como “registro de cambio”.</p>
       </div>
       <form id="episodeForm" class="card grid-form">
         <label>Fecha del registro *<input type="date" name="recordDate" required></label>
@@ -54,8 +55,66 @@
       <div id="formMessage" class="message" role="status"></div>
     </section>
 
+    <section id="persistencia" class="panel">
+      <div class="section-title">
+        <h2>Módulo real de persistencia terapéutica</h2>
+        <p>Registre episodios con fecha de inicio y fecha de evento o censura. El código local se seudonimiza antes de guardar.</p>
+      </div>
+      <form id="persistenceForm" class="card grid-form">
+        <label>Código local del paciente *<input type="text" name="localPatientCode" autocomplete="off" required placeholder="No se guarda en claro"></label>
+        <label>Enfermedad inmunomediada *<select name="disease" required></select></label>
+        <label>Tratamiento *<input id="persistenceTreatment" type="text" name="treatment" required placeholder="Nombre comercial o principio activo"></label>
+        <label>Principio activo<input id="activeIngredient" type="text" name="activeIngredient" placeholder="Normalizable con CIMA/AEMPS"></label>
+        <label>Código nacional<input id="nationalCode" type="text" name="nationalCode"></label>
+        <label>Número registro CIMA<input id="cimaRegistry" type="text" name="cimaRegistry"></label>
+        <label>Fecha inicio tratamiento *<input type="date" name="startDate" required></label>
+        <label>Fecha fin tratamiento<input type="date" name="endDate"></label>
+        <label>Fecha último seguimiento<input type="date" name="lastFollowUpDate"></label>
+        <label>Estado actual *<select name="status" required></select></label>
+        <label>Motivo discontinuación<select name="reason"></select></label>
+        <label>Origen del registro<select name="source"><option>manual</option><option>importado</option></select></label>
+        <label>Familia terapéutica<input type="text" name="therapeuticFamily" placeholder="Opcional / futuro"></label>
+        <label>Línea terapéutica<input type="number" name="therapyLine" min="1" placeholder="Opcional"></label>
+        <label class="full">Observaciones opcionales <textarea name="observations" rows="3" placeholder="Sin nombres, historia clínica, DNI, teléfono, dirección ni datos que permitan reidentificación."></textarea></label>
+        <div class="full actions">
+          <button type="button" id="searchCima">Buscar / normalizar con CIMA</button>
+          <button type="submit" class="primary">Guardar episodio terapéutico</button>
+          <button type="reset">Limpiar</button>
+        </div>
+        <div id="cimaResults" class="full cima-results" aria-live="polite"></div>
+      </form>
+      <div id="persistenceMessage" class="message" role="status"></div>
+
+      <div class="filter-grid card">
+        <label>Filtrar enfermedad<select id="filterDisease"><option value="">Todas</option></select></label>
+        <label>Filtrar tratamiento<select id="filterTreatment"><option value="">Todos</option></select></label>
+        <label>Filtrar principio activo<select id="filterActiveIngredient"><option value="">Todos</option></select></label>
+        <label>Filtrar motivo<select id="filterReason"><option value="">Todos</option></select></label>
+        <label>Año inicio<select id="filterYear"><option value="">Todos</option></select></label>
+        <label>Origen<select id="filterSource"><option value="">Todos</option><option>manual</option><option>importado</option><option>import</option></select></label>
+      </div>
+
+      <div id="persistenceKpis" class="kpi-grid"></div>
+      <div class="dashboard-grid">
+        <article class="card full method-note">
+          <h3>Interpretación metodológica</h3>
+          <ul>
+            <li>La persistencia se ha estimado considerando como evento la discontinuación o cambio de tratamiento.</li>
+            <li>Los pacientes con tratamiento activo o fin administrativo del seguimiento se consideran censurados.</li>
+            <li>Los resultados deben interpretarse teniendo en cuenta el tamaño muestral, el tiempo de seguimiento y la calidad de los datos.</li>
+          </ul>
+        </article>
+        <article class="card"><h3>Curva Kaplan-Meier global</h3><canvas id="persistenceKmCanvas" width="720" height="320"></canvas></article>
+        <article class="card"><h3>Tabla Kaplan-Meier</h3><div id="kmTable"></div></article>
+        <article class="card"><h3>Persistencia por tratamiento</h3><div id="persistenceByTreatment"></div></article>
+        <article class="card"><h3>Persistencia por patología</h3><div id="persistenceByDisease"></div></article>
+        <article class="card"><h3>Gráfico de motivos de discontinuación</h3><div id="persistenceReasons"></div></article>
+        <article class="card"><h3>Calidad de datos</h3><div id="qualityPanel"></div></article>
+      </div>
+    </section>
+
     <section id="dashboard" class="panel">
-      <div class="section-title"><h2>Dashboard</h2><p>Indicadores agregados calculados localmente.</p></div>
+      <div class="section-title"><h2>Dashboard histórico</h2><p>Indicadores agregados de registros de cambio y episodios calculados localmente.</p></div>
       <div id="kpiGrid" class="kpi-grid"></div>
       <div class="dashboard-grid">
         <article class="card"><h3>Persistencia Kaplan-Meier global</h3><canvas id="kmCanvas" width="720" height="320"></canvas></article>
@@ -79,20 +138,23 @@
     </section>
 
     <section id="importar" class="panel">
-      <div class="section-title"><h2>Importación histórica y exportaciones</h2><p>Importe la plantilla específica o exporte datos ya seudonimizados.</p></div>
+      <div class="section-title"><h2>Importación y exportaciones</h2><p>Importe la plantilla de persistencia o exporte datos seudonimizados. Nunca se exporta el código local original.</p></div>
       <div class="card import-grid">
         <div>
           <h3>Importar</h3>
           <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.json">
           <button id="importButton" class="primary">Importar archivo</button>
-          <button id="downloadTemplate">Descargar plantilla Excel</button>
+          <button id="downloadTemplate">Descargar plantilla Excel persistencia</button>
           <div id="importMessage" class="message"></div>
+          <div id="importQualityReport"></div>
         </div>
         <div>
           <h3>Exportar</h3>
-          <button id="exportJson">JSON</button>
-          <button id="exportCsv">CSV</button>
-          <button id="exportXlsx">Excel</button>
+          <button id="exportJson">Base completa seudonimizada JSON</button>
+          <button id="exportCsv">Base completa CSV</button>
+          <button id="exportXlsx">Base completa Excel</button>
+          <button id="exportStatsCsv">Tabla persistencia agregada CSV</button>
+          <button id="exportKmCsv">Tabla Kaplan-Meier CSV</button>
           <button id="clearAll" class="danger">Borrar todos los datos locales</button>
           <p class="note">Las exportaciones excluyen el código local del paciente y la clave <code>DrugIMID_pseudonymization_key</code>.</p>
         </div>
@@ -101,20 +163,46 @@
     </section>
 
     <section id="informes" class="panel">
-      <div class="section-title"><h2>Informes exportables</h2><p>Genere informes mensuales, trimestrales, anuales o personalizados.</p></div>
+      <div class="section-title"><h2>Informes exportables</h2><p>Genere un informe HTML local y descargable.</p></div>
       <div class="card report-controls">
-        <label>Tipo<select id="reportType"><option value="monthly">Mensual</option><option value="quarterly">Trimestral</option><option value="annual">Anual</option><option value="custom">Personalizado</option></select></label>
         <label>Desde<input type="date" id="reportFrom"></label>
         <label>Hasta<input type="date" id="reportTo"></label>
+        <label>Tipo<select id="reportType"><option>Clínico-asistencial</option><option>Investigación</option><option>Docente</option></select></label>
         <button id="generateReport" class="primary">Generar informe</button>
-        <button id="exportReport">Exportar informe HTML</button>
+        <button id="exportReport">Exportar HTML</button>
       </div>
       <div id="reportOutput" class="report"></div>
     </section>
   </main>
 
-  <footer>
-    <p>DrugIMID funciona íntegramente en el navegador con IndexedDB/localStorage. Compatible con GitHub Pages y sin backend.</p>
+  <footer id="legalFooter" class="legal-footer" role="contentinfo">
+    <div>
+      <strong>DrugPersist-IMID · Herramienta desarrollada por Ramón Morillo · Junio 2026</strong>
+      <p>Herramienta de apoyo para el registro, análisis y seguimiento de cambios terapéuticos y persistencia en enfermedades inmunomediadas. Uso profesional. No sustituye el juicio clínico ni los procedimientos oficiales del centro.</p>
+      <p>Los datos deben introducirse siempre seudonimizados. No deben registrarse nombres, números de historia clínica, documentos identificativos ni información que permita la identificación directa del paciente. El usuario es responsable del cumplimiento de la normativa vigente de protección de datos y de las políticas de su institución.</p>
+      <p>Autoría conceptual y desarrollo: Ramón Morillo. Versión inicial: junio de 2026.</p>
+    </div>
+    <button id="openLegalModal" type="button">Ver información legal y de uso</button>
   </footer>
+
+  <div id="legalModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" hidden>
+    <div class="modal-backdrop" data-close-legal></div>
+    <article class="modal-card">
+      <button class="modal-close" type="button" data-close-legal aria-label="Cerrar información legal">×</button>
+      <h2 id="legalModalTitle">Información legal y de uso</h2>
+      <h3>1. Autoría</h3>
+      <ul><li>Esta herramienta ha sido concebida y desarrollada conceptualmente por Ramón Morillo.</li><li>Fecha de versión inicial: junio de 2026.</li><li>La herramienta puede ser adaptada para uso profesional, docente o investigador, manteniendo la referencia de autoría original.</li></ul>
+      <h3>2. Finalidad</h3>
+      <ul><li>La herramienta está destinada al registro estructurado de episodios terapéuticos, cambios de tratamiento, motivos de discontinuación y análisis de persistencia en pacientes con enfermedades inmunomediadas.</li><li>Su finalidad es facilitar el análisis clínico, asistencial, docente o investigador de la persistencia terapéutica.</li></ul>
+      <h3>3. Limitaciones</h3>
+      <ul><li>La herramienta no sustituye el juicio clínico.</li><li>La herramienta no emite recomendaciones terapéuticas vinculantes.</li><li>Los resultados deben interpretarse en el contexto clínico, metodológico y asistencial adecuado.</li><li>Los análisis de persistencia dependen de la calidad y completitud de los datos introducidos.</li></ul>
+      <h3>4. Protección de datos</h3>
+      <ul><li>No deben introducirse datos identificativos directos.</li><li>El identificador local del paciente debe transformarse mediante el sistema de seudonimización de la herramienta.</li><li>Las observaciones clínicas no deben incluir nombres, números de historia, direcciones, teléfonos, documentos identificativos ni datos que permitan reidentificación.</li><li>La herramienta no debe enviar datos clínicos ni identificadores de pacientes a servicios externos.</li><li>Las consultas a CIMA/AEMPS para normalización de medicamentos solo pueden incluir texto de búsqueda de medicamentos, nunca datos del paciente.</li></ul>
+      <h3>5. Responsabilidad de uso</h3>
+      <ul><li>El usuario es responsable del cumplimiento de la normativa vigente de protección de datos, de las normas internas de su institución y de la correcta interpretación de los resultados.</li><li>Antes de usar la herramienta con fines de investigación, se recomienda valorar la necesidad de aprobación por comité de ética, autorización institucional o evaluación de protección de datos.</li></ul>
+      <h3>6. Licencia y adaptación</h3>
+      <ul><li>Apartado editable para incluir licencia de uso, si se decide posteriormente.</li><li>Texto preparado para adaptarse a licencia MIT, Creative Commons o licencia privada, sin imponer una licencia concreta sin confirmación del autor.</li></ul>
+    </article>
+  </div>
 </body>
 </html>
